@@ -1,0 +1,983 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>StudyFlow — Deep work, made simple</title>
+  <meta name="description"
+    content="StudyFlow helps you plan focus sessions, track study streaks, and protect deep work — on iPhone and Android.">
+
+  <!-- Google Fonts: a quiet serif for display (academic, unhurried) + a clean grotesk for body/UI -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,400;9..144,500;9..144,600&family=Inter:wght@400;500;600;700&display=swap"
+    rel="stylesheet">
+
+  <style>
+    /* ============================================
+   1. RESET
+   ============================================ */
+    *,
+    *::before,
+    *::after {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html {
+      -webkit-text-size-adjust: 100%;
+      scroll-behavior: smooth;
+    }
+
+    img,
+    svg {
+      display: block;
+      max-width: 100%;
+    }
+
+    a {
+      color: inherit;
+      text-decoration: none;
+    }
+
+    button {
+      font: inherit;
+      color: inherit;
+      background: none;
+      border: none;
+      cursor: pointer;
+    }
+
+    ul {
+      list-style: none;
+    }
+
+    input {
+      font: inherit;
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+
+      *,
+      *::before,
+      *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+      }
+    }
+
+    /* ============================================
+   2. DESIGN TOKENS (CSS variables)
+   ----------------------------------------------
+   Concept: "the study lamp at dusk." Light mode reads
+   like warm paper under a desk lamp; dark mode reads
+   like a focused room with one amber light on.
+   Accent: amber/ember (#C97B3B-ish), not the default
+   indigo/violet SaaS gradient.
+   ============================================ */
+    :root {
+      /* Light mode (default) */
+      --bg: #FAF6EF;
+      /* warm paper */
+      --bg-alt: #F1EADC;
+      /* slightly deeper paper, for cards */
+      --surface: #FFFFFF;
+      --ink: #1F1B16;
+      /* near-black, warm */
+      --ink-soft: #5C5448;
+      /* muted body text */
+      --line: rgba(31, 27, 22, 0.12);
+      --accent: #B85C2C;
+      /* ember */
+      --accent-ink: #FFFFFF;
+      --accent-soft: #F0DCC9;
+      --shadow: 0 8px 30px rgba(31, 27, 22, 0.08);
+      --radius-sm: 10px;
+      --radius-md: 16px;
+      --radius-lg: 28px;
+
+      --font-display: 'Fraunces', Georgia, serif;
+      --font-body: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+    }
+
+    [data-theme="dark"] {
+      --bg: #15120F;
+      /* lamp-off room */
+      --bg-alt: #1D1915;
+      --surface: #211C18;
+      --ink: #F4EEE3;
+      --ink-soft: #B7AB99;
+      --line: rgba(244, 238, 227, 0.1);
+      --accent: #E08A45;
+      /* warmer, brighter ember for dark bg */
+      --accent-ink: #15120F;
+      --accent-soft: #3A2A1C;
+      --shadow: 0 8px 30px rgba(0, 0, 0, 0.4);
+    }
+
+    /* ============================================
+   3. BASE
+   ============================================ */
+    body {
+      background: var(--bg);
+      color: var(--ink);
+      font-family: var(--font-body);
+      line-height: 1.5;
+      transition: background-color 0.3s ease, color 0.3s ease;
+    }
+
+    .wrap {
+      width: 100%;
+      max-width: 1180px;
+      margin-inline: auto;
+      padding-inline: 24px;
+    }
+
+    h1,
+    h2,
+    h3 {
+      font-family: var(--font-display);
+      font-weight: 600;
+      line-height: 1.08;
+      letter-spacing: -0.01em;
+    }
+
+    section {
+      padding-block: clamp(64px, 9vw, 120px);
+    }
+
+    /* visible keyboard focus everywhere */
+    a:focus-visible,
+    button:focus-visible,
+    input:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 3px;
+      border-radius: 4px;
+    }
+
+    /* ============================================
+   4. HEADER / NAV
+   ============================================ */
+    .site-header {
+      position: fixed;
+      top: 0;
+      left: 0;
+      right: 0;
+      z-index: 100;
+      background: color-mix(in srgb, var(--bg) 86%, transparent);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      border-bottom: 1px solid var(--line);
+    }
+
+    .nav {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 72px;
+    }
+
+    .logo {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      font-family: var(--font-display);
+      font-size: 1.25rem;
+      font-weight: 600;
+    }
+
+    .logo-mark {
+      width: 30px;
+      height: 30px;
+      flex-shrink: 0;
+    }
+
+    .nav-links {
+      display: flex;
+      align-items: center;
+      gap: 36px;
+    }
+
+    .nav-links a {
+      font-size: 0.95rem;
+      font-weight: 500;
+      color: var(--ink-soft);
+      transition: color 0.2s ease;
+      position: relative;
+    }
+
+    .nav-links a:hover {
+      color: var(--ink);
+    }
+
+    .nav-right {
+      display: flex;
+      align-items: center;
+      gap: 20px;
+    }
+
+    .nav-cta {
+      display: none;
+    }
+
+    @media (min-width: 760px) {
+      .nav-cta {
+        display: inline-flex;
+        background: var(--accent);
+        color: var(--accent-ink);
+        padding: 9px 18px;
+        border-radius: 100px;
+        font-size: 0.9rem;
+        font-weight: 600;
+        transition: transform 0.15s ease, box-shadow 0.15s ease;
+      }
+
+      .nav-cta:hover {
+        transform: translateY(-1px);
+        box-shadow: var(--shadow);
+      }
+    }
+
+    /* Theme toggle — a small "lamp switch" */
+    .theme-toggle {
+      position: relative;
+      width: 52px;
+      height: 28px;
+      border-radius: 100px;
+      background: var(--bg-alt);
+      border: 1px solid var(--line);
+      display: flex;
+      align-items: center;
+      padding: 3px;
+      transition: background-color 0.3s ease;
+    }
+
+    .theme-toggle .knob {
+      width: 20px;
+      height: 20px;
+      border-radius: 50%;
+      background: var(--accent);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transform: translateX(0);
+      transition: transform 0.3s cubic-bezier(.4, 0, .2, 1);
+    }
+
+    [data-theme="dark"] .theme-toggle .knob {
+      transform: translateX(24px);
+    }
+
+    .theme-toggle .knob svg {
+      width: 12px;
+      height: 12px;
+      stroke: var(--accent-ink);
+    }
+
+    .menu-toggle {
+      display: flex;
+      width: 36px;
+      height: 36px;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .menu-toggle svg {
+      width: 22px;
+      height: 22px;
+      stroke: var(--ink);
+    }
+
+    @media (min-width: 760px) {
+      .menu-toggle {
+        display: none;
+      }
+    }
+
+    @media (max-width: 759px) {
+      .nav-links {
+        position: fixed;
+        top: 72px;
+        left: 0;
+        right: 0;
+        flex-direction: column;
+        align-items: flex-start;
+        gap: 0;
+        background: var(--surface);
+        border-bottom: 1px solid var(--line);
+        max-height: 0;
+        overflow: hidden;
+        transition: max-height 0.3s ease;
+      }
+
+      .nav-links.open {
+        max-height: 280px;
+      }
+
+      .nav-links a {
+        width: 100%;
+        padding: 16px 24px;
+        border-bottom: 1px solid var(--line);
+      }
+    }
+
+    /* ============================================
+   5. HERO
+   ============================================ */
+    .hero {
+      padding-top: clamp(140px, 18vw, 200px);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .hero-glow {
+      position: absolute;
+      top: -10%;
+      left: 50%;
+      transform: translateX(-50%);
+      width: 700px;
+      height: 700px;
+      background: radial-gradient(circle, var(--accent-soft) 0%, transparent 70%);
+      opacity: 0.6;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    .hero .wrap {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+    }
+
+    .eyebrow {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      font-size: 0.82rem;
+      font-weight: 600;
+      letter-spacing: 0.04em;
+      text-transform: uppercase;
+      color: var(--accent);
+      background: var(--accent-soft);
+      padding: 6px 14px;
+      border-radius: 100px;
+      margin-bottom: 28px;
+    }
+
+    .hero h1 {
+      font-size: clamp(2.4rem, 6vw, 4.4rem);
+      max-width: 16ch;
+      margin-inline: auto;
+    }
+
+    .hero h1 em {
+      font-style: italic;
+      color: var(--accent);
+    }
+
+    .hero-sub {
+      margin: 26px auto 0;
+      max-width: 46ch;
+      font-size: clamp(1.05rem, 1.6vw, 1.2rem);
+      color: var(--ink-soft);
+    }
+
+    .hero-actions {
+      margin-top: 38px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 14px;
+    }
+
+    .btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 8px;
+      padding: 14px 28px;
+      border-radius: 100px;
+      font-weight: 600;
+      font-size: 0.98rem;
+      transition: transform 0.15s ease, box-shadow 0.15s ease, background-color 0.2s ease;
+    }
+
+    .btn-primary {
+      background: var(--accent);
+      color: var(--accent-ink);
+    }
+
+    .btn-primary:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+
+    .btn-ghost {
+      background: transparent;
+      color: var(--ink);
+      border: 1px solid var(--line);
+    }
+
+    .btn-ghost:hover {
+      background: var(--bg-alt);
+    }
+
+    /* a quiet "session ring" signature element under the hero copy */
+    .session-ring {
+      margin: 56px auto 0;
+      width: 200px;
+      height: 200px;
+      position: relative;
+    }
+
+    .session-ring svg {
+      width: 100%;
+      height: 100%;
+    }
+
+    .session-ring .track {
+      stroke: var(--line);
+    }
+
+    .session-ring .progress {
+      stroke: var(--accent);
+      stroke-linecap: round;
+      transform-origin: 50% 50%;
+      transform: rotate(-90deg);
+      stroke-dasharray: 502;
+      stroke-dashoffset: 502;
+      animation: fillRing 1.8s 0.4s cubic-bezier(.4, 0, .2, 1) forwards;
+    }
+
+    @keyframes fillRing {
+      to {
+        stroke-dashoffset: 130;
+      }
+    }
+
+    .session-ring .label {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+    }
+
+    .session-ring .label .time {
+      font-family: var(--font-display);
+      font-size: 1.9rem;
+      font-weight: 600;
+    }
+
+    .session-ring .label .tag {
+      font-size: 0.78rem;
+      color: var(--ink-soft);
+      margin-top: 2px;
+    }
+
+    /* ============================================
+   6. FEATURES
+   ============================================ */
+    .section-head {
+      max-width: 50ch;
+      margin: 0 auto 56px;
+      text-align: center;
+    }
+
+    .section-head .eyebrow {
+      background: transparent;
+      padding: 0;
+      margin-bottom: 14px;
+    }
+
+    .section-head h2 {
+      font-size: clamp(1.8rem, 3.6vw, 2.6rem);
+    }
+
+    .section-head p {
+      margin-top: 14px;
+      color: var(--ink-soft);
+      font-size: 1.05rem;
+    }
+
+    .features-grid {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 20px;
+    }
+
+    @media (min-width: 700px) {
+      .features-grid {
+        grid-template-columns: repeat(3, 1fr);
+      }
+    }
+
+    .feature-card {
+      background: var(--surface);
+      border: 1px solid var(--line);
+      border-radius: var(--radius-md);
+      padding: 32px 28px;
+      transition: transform 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .feature-card:hover {
+      transform: translateY(-4px);
+      box-shadow: var(--shadow);
+    }
+
+    .feature-icon {
+      width: 46px;
+      height: 46px;
+      border-radius: var(--radius-sm);
+      background: var(--accent-soft);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      margin-bottom: 20px;
+    }
+
+    .feature-icon svg {
+      width: 22px;
+      height: 22px;
+      stroke: var(--accent);
+      fill: none;
+      stroke-width: 1.8;
+    }
+
+    .feature-card h3 {
+      font-size: 1.15rem;
+      margin-bottom: 10px;
+      font-weight: 600;
+    }
+
+    .feature-card p {
+      color: var(--ink-soft);
+      font-size: 0.96rem;
+    }
+
+    /* ============================================
+   7. SHOWCASE (device mockups)
+   ============================================ */
+    .showcase {
+      background: var(--bg-alt);
+      border-radius: var(--radius-lg);
+      margin-inline: 24px;
+      padding-block: clamp(56px, 8vw, 100px);
+    }
+
+    .showcase .wrap {
+      max-width: 1100px;
+    }
+
+    .showcase-copy {
+      text-align: center;
+      max-width: 46ch;
+      margin: 0 auto 48px;
+    }
+
+    .device-row {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 32px;
+    }
+
+    @media (min-width: 720px) {
+      .device-row {
+        flex-direction: row;
+        justify-content: center;
+        align-items: center;
+        gap: 0;
+      }
+    }
+
+    /*
+  Showcase image — single static image instead of two separate
+  live-built device mockups. Swap the `src` on the <img class="showcase-img">
+  below with your real exported artwork.
+
+  RECOMMENDED EXPORT SPEC:
+  - Format: WebP (with a .png/.jpg fallback if you need older browser support)
+  - Show both phones (iPhone + Android) already composed side by side in one image,
+    on a transparent background, so it drops straight onto any bg color.
+  - Desktop/base image: 1400 x 900px (2x retina export), <250kb after compression
+  - The same single image is reused at mobile sizes — CSS just scales it down,
+    so you do not need a separate "stacked" image for mobile.
+*/
+    .showcase-img {
+      width: 100%;
+      max-width: 640px;
+      height: auto;
+      filter: drop-shadow(var(--shadow));
+      border-radius: 10px;
+    }
+
+    @media (max-width: 480px) {
+      .showcase-img {
+        max-width: 320px;
+      }
+    }
+
+    /* ============================================
+   8. DOWNLOAD FOOTER
+   ============================================ */
+    .download {
+      text-align: center;
+    }
+
+    .download h2 {
+      font-size: clamp(1.9rem, 4vw, 2.8rem);
+      max-width: 18ch;
+      margin-inline: auto;
+    }
+
+    .download p {
+      margin: 16px auto 0;
+      max-width: 42ch;
+      color: var(--ink-soft);
+    }
+
+    .store-buttons {
+      margin-top: 36px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 16px;
+    }
+
+    .store-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 12px;
+      background: var(--ink);
+      color: var(--bg);
+      padding: 12px 22px;
+      border-radius: var(--radius-sm);
+      transition: transform 0.15s ease, box-shadow 0.15s ease;
+      text-align: left;
+    }
+
+    .store-btn:hover {
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    }
+
+    .store-btn svg {
+      width: 28px;
+      height: 28px;
+      flex-shrink: 0;
+    }
+
+    .store-btn .store-text {
+      display: flex;
+      flex-direction: column;
+    }
+
+    .store-btn .store-text small {
+      font-size: 0.68rem;
+      opacity: 0.75;
+    }
+
+    .store-btn .store-text strong {
+      font-size: 1rem;
+      font-family: var(--font-display);
+      font-weight: 600;
+    }
+
+    footer.site-footer {
+      border-top: 1px solid var(--line);
+      padding-block: 32px;
+      text-align: center;
+      color: var(--ink-soft);
+      font-size: 0.88rem;
+    }
+  </style>
+</head>
+
+<body>
+
+  <!-- ============================================
+     HEADER
+     ============================================ -->
+  <header class="site-header">
+    <nav class="nav wrap" aria-label="Primary">
+      <a href="#" class="logo" aria-label="StudyFlow home">
+        <!-- logo mark: simple open-book / flow glyph -->
+        <svg class="logo-mark" viewBox="0 0 32 32" fill="none" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <circle cx="16" cy="16" r="15" stroke="var(--accent)" stroke-width="2" />
+          <path d="M10 20c2-5 4-9 6-9s4 4 6 9" stroke="var(--accent)" stroke-width="2" stroke-linecap="round" />
+        </svg>
+        StudyFlow
+      </a>
+
+      <ul class="nav-links" id="navLinks">
+        <li><a href="#features">Features</a></li>
+        <li><a href="#pricing">Pricing</a></li>
+        <li><a href="#download">Download</a></li>
+      </ul>
+
+      <div class="nav-right">
+        <a href="#download" class="nav-cta">Get the app</a>
+
+        <!-- Dark/Light toggle -->
+        <button class="theme-toggle" id="themeToggle" aria-label="Toggle dark mode" aria-pressed="false">
+          <span class="knob">
+            <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"
+              aria-hidden="true">
+              <circle cx="12" cy="12" r="4"></circle>
+              <path
+                d="M12 2v2M12 20v2M4.93 4.93l1.41 1.41M17.66 17.66l1.41 1.41M2 12h2M20 12h2M6.34 17.66l-1.41 1.41M19.07 4.93l-1.41 1.41">
+              </path>
+            </svg>
+          </span>
+        </button>
+
+        <!-- Mobile menu button -->
+        <button class="menu-toggle" id="menuToggle" aria-label="Open menu" aria-expanded="false">
+          <svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+            <path d="M3 6h18M3 12h18M3 18h18"></path>
+          </svg>
+        </button>
+      </div>
+    </nav>
+  </header>
+
+  <main>
+
+    <!-- ============================================
+       HERO
+       ============================================ -->
+    <section class="hero">
+      <div class="hero-glow" aria-hidden="true"></div>
+      <div class="wrap">
+        <span class="eyebrow">Now on iOS &amp; Android</span>
+        <h1>Protect your focus. <em>Finish</em> what matters.</h1>
+        <p class="hero-sub">
+          StudyFlow turns your reading list and deadlines into short, distraction-free sessions —
+          so you study less in panic, and more on purpose.
+        </p>
+        <div class="hero-actions">
+          <a href="#download" class="btn btn-primary">Start your first session</a>
+          <a href="#features" class="btn btn-ghost">Explore the features</a>
+        </div>
+
+        <!-- signature element: a focus-session progress ring -->
+        <div class="session-ring" aria-hidden="true">
+          <svg viewBox="0 0 180 180">
+            <circle class="track" cx="90" cy="90" r="80" stroke-width="10" fill="none" />
+            <circle class="progress" cx="90" cy="90" r="80" stroke-width="10" fill="none" />
+          </svg>
+          <div class="label">
+            <span class="time">25:00</span>
+            <span class="tag">Deep work session</span>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================
+       FEATURES
+       ============================================ -->
+    <section id="features">
+      <div class="wrap">
+        <div class="section-head">
+          <span class="eyebrow">Why StudyFlow</span>
+          <h2>Built for the way you actually study</h2>
+          <p>Three habits, made automatic — so consistency stops depending on willpower alone.</p>
+        </div>
+
+        <div class="features-grid">
+
+          <!-- Feature 1 -->
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="12" cy="12" r="9"></circle>
+                <path d="M12 7v5l3 3"></path>
+              </svg>
+            </div>
+            <h3>Timed focus sessions</h3>
+            <p>Pick a task, set a length, and StudyFlow silences notifications until the timer ends.</p>
+          </article>
+
+          <!-- Feature 2 -->
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M4 19V5a2 2 0 0 1 2-2h11l3 3v13a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"></path>
+                <path d="M9 8h7M9 12h7M9 16h4"></path>
+              </svg>
+            </div>
+            <h3>One list, every deadline</h3>
+            <p>Assignments, readings, and exams live in a single plan, sorted by what's due next.</p>
+          </article>
+
+          <!-- Feature 3 -->
+          <article class="feature-card">
+            <div class="feature-icon">
+              <svg viewBox="0 0 24 24" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 17l5-5 4 4 9-9"></path>
+                <path d="M14 7h7v7"></path>
+              </svg>
+            </div>
+            <h3>Streaks that mean something</h3>
+            <p>Track consistency over weeks, not days — built around real study patterns, not guilt.</p>
+          </article>
+
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================
+       SHOWCASE — device mockups
+       ============================================ -->
+    <section id="showcase">
+      <div class="showcase">
+        <div class="wrap">
+          <div class="showcase-copy">
+            <span class="eyebrow" style="background:transparent;padding:0;">On every screen</span>
+            <h2 style="font-size:clamp(1.8rem,3.6vw,2.6rem);margin-top:12px;">The same calm plan, wherever you study
+            </h2>
+          </div>
+
+          <div class="device-row">
+            <!--
+            Static showcase image: replace src with your real exported
+            artwork (both phones composed side by side — see CSS comment
+            above .showcase-img for export spec). CSS scales this one
+            image responsively, no separate mobile asset needed.
+          -->
+            <img class="showcase-img" src="Image_lqvg3flqvg3flqvg.png"
+              sizes="(max-width: 480px) 320px, (max-width: 720px) 480px, 640px" width="1400" height="900" loading="lazy"
+              decoding="async"
+              alt="StudyFlow app shown side by side on an iPhone and an Android phone, displaying a focus session and a task list">
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============================================
+       DOWNLOAD FOOTER
+       ============================================ -->
+    <section id="download" class="download">
+      <div class="wrap">
+        <h2>Your next study session starts in two taps</h2>
+        <p>Free to start. No account needed for your first week.</p>
+
+        <div class="store-buttons">
+          <!-- App Store button -->
+          <a href="#" class="store-btn" aria-label="Download StudyFlow on the App Store">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path
+                d="M16.365 1.43c0 1.14-.493 2.27-1.177 3.08-.744.9-1.99 1.57-2.987 1.57-.12 0-.23-.02-.3-.03-.014-.1-.04-.31-.04-.52 0-1.13.55-2.27 1.2-3.04.74-.85 2.04-1.5 3.07-1.55.014.13.034.31.034.49zM21 17.13c-.6 1.36-.89 1.97-1.65 3.18-1.06 1.69-2.56 3.79-4.42 3.8-1.65.02-2.07-1.07-4.3-1.06-2.23.01-2.7 1.08-4.36 1.06-1.85-.02-3.27-1.91-4.33-3.6C-.34 16.81-.55 11.5 1.27 8.4c1.27-2.15 3.27-3.42 5.15-3.42 1.9 0 3.1 1.06 4.67 1.06 1.52 0 2.45-1.06 4.65-1.06 1.6 0 3.3.87 4.5 2.38-3.96 2.17-3.32 7.83.76 9.77z" />
+            </svg>
+            <span class="store-text">
+              <small>Download on the</small>
+              <strong>App Store</strong>
+            </span>
+          </a>
+
+          <!-- Google Play button -->
+          <a href="#" class="store-btn" aria-label="Get StudyFlow on Google Play">
+            <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+              <path d="M3.6 2.6c-.3.3-.5.8-.5 1.4v16c0 .6.2 1.1.5 1.4l.1.1L13 12 3.7 2.5l-.1.1z" />
+              <path d="M16.2 14.8 13 11.6v.8l3.2 3.2 3.7-2.1c1.1-.6 1.1-1.6 0-2.2l-3.7-2.1L13 12l3.2 3.2z"
+                opacity=".7" />
+              <path d="M13 11.6 3.7 21.5c.3.3.8.4 1.4.1l9.6-5.4-1.7-1.7z" opacity=".85" />
+              <path d="M13 12.4l1.7-1.7-9.6-5.4c-.6-.3-1.1-.2-1.4.1L13 12.4z" opacity=".55" />
+            </svg>
+            <span class="store-text">
+              <small>Get it on</small>
+              <strong>Google Play</strong>
+            </span>
+          </a>
+        </div>
+      </div>
+    </section>
+
+  </main>
+
+  <footer class="site-footer">
+    <p>&copy; 2026 StudyFlow. Made for people with too many tabs open.</p>
+  </footer>
+
+  <!-- ============================================
+     JAVASCRIPT
+     Vanilla JS — theme toggle (persisted to localStorage)
+     + mobile nav toggle
+     ============================================ -->
+  <script>
+    (function () {
+      'use strict';
+
+      const STORAGE_KEY = 'studyflow-theme';
+      const root = document.documentElement;
+      const themeToggle = document.getElementById('themeToggle');
+
+      /**
+       * Applies a theme by setting a data-theme attribute on <html>
+       * and updating the toggle's accessible state.
+       * @param {'light'|'dark'} theme
+       */
+      function applyTheme(theme) {
+        if (theme === 'dark') {
+          root.setAttribute('data-theme', 'dark');
+          themeToggle.setAttribute('aria-pressed', 'true');
+        } else {
+          root.removeAttribute('data-theme');
+          themeToggle.setAttribute('aria-pressed', 'false');
+        }
+      }
+
+      /**
+       * Determines the initial theme:
+       * 1. Saved preference in localStorage, if present
+       * 2. Otherwise, the user's OS-level preference
+       * 3. Otherwise, light mode
+       */
+      function getInitialTheme() {
+        const saved = localStorage.getItem(STORAGE_KEY);
+        if (saved === 'light' || saved === 'dark') return saved;
+
+        const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+        return prefersDark ? 'dark' : 'light';
+      }
+
+      // Initialize on load
+      let currentTheme = getInitialTheme();
+      applyTheme(currentTheme);
+
+      // Toggle on click, persist to localStorage
+      themeToggle.addEventListener('click', function () {
+        currentTheme = currentTheme === 'dark' ? 'light' : 'dark';
+        applyTheme(currentTheme);
+        localStorage.setItem(STORAGE_KEY, currentTheme);
+      });
+
+      // ---- Mobile nav menu ----
+      const menuToggle = document.getElementById('menuToggle');
+      const navLinks = document.getElementById('navLinks');
+
+      menuToggle.addEventListener('click', function () {
+        const isOpen = navLinks.classList.toggle('open');
+        menuToggle.setAttribute('aria-expanded', String(isOpen));
+      });
+
+      // Close mobile menu when a nav link is tapped
+      navLinks.querySelectorAll('a').forEach(function (link) {
+        link.addEventListener('click', function () {
+          navLinks.classList.remove('open');
+          menuToggle.setAttribute('aria-expanded', 'false');
+        });
+      });
+    })();
+  </script>
+
+</body>
+
+</html>
